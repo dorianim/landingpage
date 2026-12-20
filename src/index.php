@@ -52,6 +52,7 @@ class ItsblueUserLandingPage
   private $_jitsiConfig;
   private $_serverConfig;
   private $_downloads;
+  private $_pages = [];
 
   private $_ldap;
   private $_forwardAuth;
@@ -81,18 +82,42 @@ class ItsblueUserLandingPage
       $this->_syncForwardAuthSession();
     }
 
+    $this->_calculateBasepath();
+    $this->_updatePermissions();
+    $this->_pages = $this->_filterPages($config['pages']);
+
+    $config['theme']['basepath'] = $this->_basepath;
+    $config['theme']['pages'] = $this->_pages;
     $config['theme']['loginEnabled'] = $this->_loginEnabled;
 
     $this->_theme = new LandingpageTheme($config['theme'], $this->_filterLinks($config['links']), $this->_translations);
 
-    $this->_calculateBasepath();
     $this->_processRequest();
   }
 
   private function _processRequest()
   {
-    $this->_updatePermissions();
     $this->_checkPagePermissions();
+
+    if ($this->_path === '/pages' || $this->_stringStartsWith($this->_path, '/pages/')) {
+      $slug = rawurldecode(substr($this->_path, 7));
+      if (!isset($this->_pages[$slug])) {
+        http_response_code(404);
+        return;
+      }
+
+      $file = '/data/pages/' . $slug . '.md';
+      $markdown = is_file($file) && !is_link($file) ? file_get_contents($file) : false;
+      if ($markdown === false) {
+        http_response_code(404);
+        return;
+      }
+
+      $html = (new Parsedown())->setSafeMode(true)->text($markdown);
+      $this->_theme->printPage('pages', $slug, $html);
+      unset($_SESSION['lastResult'], $_SESSION['generateJitsiLinkLink']);
+      return;
+    }
 
     if ($this->_stringEndsWith($this->_path, "submit")) {
       if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -178,6 +203,8 @@ class ItsblueUserLandingPage
       || ($this->_isUserAuthenticated() && !($_SESSION['auth']['firstPasswordIsStillActive'] || $_SESSION['auth']['firstEmailIsStillActive']))
       || (!$this->_isUserAuthenticated() && $this->_serverConfig['publicAccessToLinks']);
 
+    $_SESSION['permissions']['pages'] = $_SESSION['permissions']['links'];
+
     $_SESSION['permissions']['changePassword'] =
       $this->_ldapEnabled
       && isset($_SESSION['auth']['userDN'])
@@ -234,6 +261,38 @@ class ItsblueUserLandingPage
     }
   }
 
+  private function _filterPages($pages)
+  {
+    if (!$_SESSION['permissions']['pages'])
+      return [];
+
+    $filtered = [];
+    $seen = [];
+    foreach ($pages as $title => $page) {
+      $slug = preg_replace('/\s+/u', '-', mb_strtolower(trim($title)));
+      if (!preg_match('/^[\p{L}\p{N}][\p{L}\p{N}_-]*$/uD', $slug) || !is_array($page))
+        continue;
+
+      // Check before filtering so different groups cannot share a file by accident.
+      if (isset($seen[$slug]))
+        throw new RuntimeException("Duplicate custom page slug: $slug");
+      $seen[$slug] = true;
+
+      if ($this->_meetsGroupLimit($page)) {
+        $page['title'] = (string)$title;
+        $filtered[$slug] = $page;
+      }
+    }
+
+    return $filtered;
+  }
+
+  private function _meetsGroupLimit($entry)
+  {
+    return !$this->_loginEnabled || empty($entry['limitToGroups'])
+      || $this->_isUserPartOfGroups($entry['limitToGroups']);
+  }
+
   private function _filterLinks($links)
   {
     if (!$this->_loginEnabled)
@@ -243,7 +302,7 @@ class ItsblueUserLandingPage
 
     foreach ($links as $categoryName => $categoryMeta) {
       foreach ($categoryMeta['links'] as $linkName => $linkMeta) {
-        if (isset($linkMeta['limitToGroups']) && !empty($linkMeta['limitToGroups']) && !$this->_isUserPartOfGroups($linkMeta['limitToGroups']))
+        if (!$this->_meetsGroupLimit($linkMeta))
           continue;
         else {
           $filteredLinks[$categoryName]['title'] = $categoryMeta['title'];

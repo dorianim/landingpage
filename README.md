@@ -25,6 +25,7 @@ The application has been purpose-built for a fairly simple use-case. Due to limi
 
 - Give users an overview of all your services
 - Categorize your services
+- Publish Markdown pages with optional menu entries and LDAP group restrictions
 - Let users change their password
 - Force users to change their password if they are still using the default password
 - Let users change their email
@@ -81,6 +82,22 @@ traefik.http.routers.landingpage.middlewares: landingpage-auth
 The provider must share a Docker network with Traefik and use its documented `SECRET_KEY`, `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, and `OIDC_CLIENT_SECRET` settings. Forward authentication requires LDAP and cannot be enabled by itself. The app uses `x-forwarded-username` to find exactly one account using the configured LDAP `userFilter` and `usernameField`; missing or unmatched accounts are denied. LDAP supplies the display name, email, first-password status, and `memberOf` groups. Use LDAP group names in `limitToGroups`; matching is case-insensitive.
 
 The app's local login and logout controls are disabled in forward-auth mode. LDAP-backed password and email management remain available. Route all app traffic through this middleware and avoid exposing the container directly, since the app trusts the forwarded username.
+
+# Custom pages
+
+Create a Markdown file in `data/pages/` and register it in `data/config.yaml`. For example, this entry serves `data/pages/getting-started.md` at `/pages/getting-started`.
+
+```yaml
+pages:
+  Getting Started:
+    showInMenu: true
+    limitToGroups: [Staff, Editors]
+```
+
+The page title determines the filename and URL. Letters become lowercase and spaces become hyphens. Refresh the page to see edits.
+
+- Omit `showInMenu` to hide the menu entry while keeping the URL accessible.
+- Pages follow the links overview permissions. With LDAP enabled, `limitToGroups` restricts the menu entry and URL to members of any listed group. Omit it for no additional restriction.
 
 # Updating
 

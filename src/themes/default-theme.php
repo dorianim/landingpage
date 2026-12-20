@@ -44,14 +44,14 @@ class LandingpageTheme
     $this->_resultLevels['csrfTokenInvalid'] = 'danger';
   }
 
-  public function printPage($page)
+  public function printPage($page, $slug = null, $html = null)
   {
     switch ($page) {
       case 'login':
         $this->_printLogin();
         break;
       default:
-        $this->_printHome($page);
+        $this->_printHome($page, $slug, $html);
     }
   }
 
@@ -79,6 +79,39 @@ class LandingpageTheme
 
         .ml-4 {
           margin-left: 1.5rem !important;
+        }
+
+        .custom-page {
+          overflow-wrap: anywhere;
+        }
+
+        .custom-page img {
+          max-width: 100%;
+          height: auto;
+        }
+
+        .custom-page table {
+          width: 100%;
+          margin-bottom: 1.5rem;
+          border-collapse: collapse;
+          background-color: #fff;
+        }
+
+        .custom-page th,
+        .custom-page td {
+          padding: .625rem clamp(.5rem, 2vw, 1rem);
+          border: 1px solid #dee2e6;
+          vertical-align: middle;
+        }
+
+        .custom-page thead th {
+          background-color: #e9ecef;
+          border-bottom: 2px solid #adb5bd;
+          font-weight: 600;
+        }
+
+        .custom-page tbody tr:nth-child(even) {
+          background-color: #f8f9fa;
         }
 
         .card {
@@ -276,9 +309,11 @@ class LandingpageTheme
     // - Home Page - / -
     // -----------------
 
-    private function _printHome($page)
+    private function _printHome($page, $slug, $html)
     {
       $this->_printHeader();
+      $base = htmlspecialchars($this->_globalConfig['basepath'], ENT_QUOTES, 'UTF-8');
+      $pages = $this->_globalConfig['pages'];
   ?>
     <main class="bg-light">
 
@@ -300,37 +335,45 @@ class LandingpageTheme
           $this->_printResultAlert(); ?>
           <nav class="navbar navbar-expand-lg navbar-light bg-light rounded border-bottom pb-3 pt-0">
             <div class="container-fluid">
-              <a id="navbar-brand" class="navbar-brand d-lg-none"><?= $page === "links" ? "" : $this->_trId("home.menu." . $page . "Label") ?></a>
+              <a id="navbar-brand" class="navbar-brand d-lg-none"><?= $slug !== null ? htmlspecialchars($pages[$slug]['title']) : ($page === "links" ? "" : $this->_trId("home.menu." . $page . "Label")) ?></a>
               <button id="navbarButton" class="navbar-toggler collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
               </button>
               <div id="navbar" class="navbar-collapse collapse">
                 <ul class="navbar-nav nav nav-pills me-auto mb-2 mb-lg-0 mt-2 mt-lg-0" id="pills-tab" role="tablist">
-                  <? $this->_printLinkCategoryMenuItems($page); ?>
+                  <?php $this->_printLinkCategoryMenuItems($page); ?>
                 </ul>
 
                 <ul class="navbar-nav nav nav-pills">
+                  <?php foreach ($pages as $id => $entry) :
+                    if (empty($entry['showInMenu'])) continue;
+                    $active = $slug === (string)$id;
+                  ?>
+                    <li class="nav-item">
+                      <a class="nav-link <?= $active ? 'active' : '' ?>" href="<?= $base ?>/pages/<?= rawurlencode($id) ?>" <?= $active ? 'aria-current="page"' : '' ?>><?= htmlspecialchars($entry['title']) ?></a>
+                    </li>
+                  <?php endforeach; ?>
                   <li class="nav-item" role="presentation">
-                    <a class="nav-link <?= $this->_getTabClasses('generateJitsiLink', $page); ?>" href="generateJitsiLink"><?= $this->_trId("home.menu.generateJitsiLinkLabel"); ?></a>
+                    <a class="nav-link <?= $this->_getTabClasses('generateJitsiLink', $page); ?>" href="<?= $base ?>/generateJitsiLink"><?= $this->_trId("home.menu.generateJitsiLinkLabel"); ?></a>
                   </li>
                   <?php if ($_SESSION['permissions']['changePassword']) : ?>
                     <li class="nav-item" role="presentation">
-                      <a class="nav-link <?= $this->_getTabClasses('changePassword', $page); ?>" href="changePassword"><?= $this->_trId("home.menu.changePasswordLabel"); ?></a>
+                      <a class="nav-link <?= $this->_getTabClasses('changePassword', $page); ?>" href="<?= $base ?>/changePassword"><?= $this->_trId("home.menu.changePasswordLabel"); ?></a>
                     </li>
                   <?php endif; ?>
                   <?php if ($_SESSION['permissions']['changeEmail']) : ?>
                     <li class="nav-item pe-lg-3" role="presentation">
-                      <a class="nav-link <?= $this->_getTabClasses('changeEmail', $page); ?>" href="changeEmail"><?= $this->_trId("home.menu.changeEmailLabel"); ?></a>
+                      <a class="nav-link <?= $this->_getTabClasses('changeEmail', $page); ?>" href="<?= $base ?>/changeEmail"><?= $this->_trId("home.menu.changeEmailLabel"); ?></a>
                     </li>
                   <?php endif; ?>
                   <li class="nav-item mt-2 mt-lg-0" role="presentation">
                     <?php if ($_SESSION['permissions']['logout']) : ?>
-                      <form action="logout/submit" method="post">
+                      <form action="<?= $base ?>/logout/submit" method="post">
                         <?= $this->_csrfFormField() ?>
                         <button type="submit" class="btn btn-outline-secondary w-100"><?= $this->_trId("home.menu.logoutLabel"); ?></button>
                       </form>
                     <?php elseif ($_SESSION['permissions']['login']) : ?>
-                      <a class="btn btn-outline-secondary w-100" href="login"><?= $this->_trId("home.menu.loginLabel"); ?></a>
+                      <a class="btn btn-outline-secondary w-100" href="<?= $base ?>/login"><?= $this->_trId("home.menu.loginLabel"); ?></a>
                     <?php endif; ?>
                   </li>
                 </ul>
@@ -338,7 +381,11 @@ class LandingpageTheme
             </div>
           </nav>
           <div class="tab-content pt-3" id="pills-tabContent">
-            <? $this->_printTabContent($page); ?>
+            <?php if ($slug !== null) : ?>
+              <article class="custom-page"><?= $html ?></article>
+            <?php else : ?>
+              <?php $this->_printTabContent($page); ?>
+            <?php endif; ?>
           </div>
         </div>
       </div>
@@ -382,7 +429,7 @@ class LandingpageTheme
       foreach ($this->_links as $categoryName => $categoryMeta) :
         $categoryId = md5($categoryName); ?>
       <li class="nav-item" role="presentation">
-        <a class="nav-link <?= ($activeCategory === $categoryId && $page === "links" ? "active" : ""); ?>" <?php if ($page === "links") : ?> id="pills-<?= $categoryId ?>-tab" data-bs-toggle="pill" role="tab" data-bs-target="#pills-<?= $categoryId ?>" aria-controls="pills-<?= $categoryId ?>" aria-selected="true" linkCategoryId="<?= $categoryId ?>" <?php else : ?> href="links?category=<?= $categoryId; ?>" <?php endif; ?>><?= $categoryName; ?></a>
+        <a class="nav-link <?= ($activeCategory === $categoryId && $page === "links" ? "active" : ""); ?>" <?php if ($page === "links") : ?> id="pills-<?= $categoryId ?>-tab" data-bs-toggle="pill" role="tab" data-bs-target="#pills-<?= $categoryId ?>" aria-controls="pills-<?= $categoryId ?>" aria-selected="true" linkCategoryId="<?= $categoryId ?>" <?php else : ?> href="<?= htmlspecialchars($this->_globalConfig['basepath']) ?>/links?category=<?= $categoryId; ?>" <?php endif; ?>><?= $categoryName; ?></a>
       </li>
     <?php endforeach;
     }
@@ -416,9 +463,9 @@ class LandingpageTheme
       foreach ($this->_links as $categoryName => $categoryMeta) :
         $categoryId = md5($categoryName); ?>
       <div class="tab-pane fade <?= $activeCategory === $categoryId ? "show active" : "" ?>" id="pills-<?= $categoryId ?>" role="tabpanel" aria-labelledby="pills-<?= $categoryId ?>-tab">
-        <? if (isset($categoryMeta['title'])) : ?>
+        <?php if (isset($categoryMeta['title'])) : ?>
           <h4 class="mb-3"><?= $categoryMeta['title'] ?></h4>
-        <? endif; ?>
+        <?php endif; ?>
 
         <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-3">
           <?php foreach ($categoryMeta['links'] as $linkName => $linkMeta) : ?>

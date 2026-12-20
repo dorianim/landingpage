@@ -118,6 +118,8 @@ class LandingpageConfigManager {
         $forwardAuthConfig['enable'] = false;
         $config['forwardAuth'] = $forwardAuthConfig;
 
+        $config['pages'] = [];
+
         // Downloads
         $config['downloads'] = [];
 

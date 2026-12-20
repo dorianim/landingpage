@@ -3,7 +3,7 @@ set -e
 
 if [ $# -eq 0 ]; then
 
-	mkdir -p /data/{assets,themes,downloads}
+	mkdir -p /data/{assets,themes,downloads,pages}
 
 	rm -rf /var/www/landingpage/assets
 	ln -s /data/assets /var/www/landingpage/assets

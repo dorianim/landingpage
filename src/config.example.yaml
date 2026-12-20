@@ -77,6 +77,17 @@ jitsi:
   applicationId: ""
   limitToGroups: []
 
+# VPN Setup maps to /data/pages/vpn-setup.md and /pages/vpn-setup.
+# As with links, group limits apply when LDAP is enabled.
+pages: {}
+# pages:
+#   VPN Setup:
+#     showInMenu: true
+#     limitToGroups: [Staff, Teachers]
+#   Wi-Fi Setup:
+#     showInMenu: true
+#     limitToGroups: []
+
 links:
   Scientific links:
     title: "These are some scientific links:"
